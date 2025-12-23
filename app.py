@@ -1,6 +1,6 @@
 import os
 import streamlit as st
-from langchain.schema import HumanMessage, AIMessage
+from langchain_core.messages import HumanMessage, AIMessage
 
 from pdf_qa_backend import (
     build_or_load_index,
