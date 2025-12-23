@@ -10,7 +10,7 @@ import numpy as np
 import faiss
 
 from langchain_community.document_loaders import PyPDFLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer
 from langchain_groq import ChatGroq
 from langchain_core.messages import SystemMessage, HumanMessage

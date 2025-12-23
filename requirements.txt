@@ -1,6 +1,7 @@
 langchain
 langchain-community
 langchain-core
+langchain-text-splitters
 langchain_groq
 pypdf
 faiss-cpu
