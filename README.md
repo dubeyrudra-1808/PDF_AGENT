@@ -1,4 +1,4 @@
-# 🤖 Conversational PDF QA Agent
+# 🤖 LLM-powered RAG System
 
 A Streamlit-powered web application that lets you upload any PDF document and interactively ask questions about its content. Turn dense documents into dynamic conversations.
 
