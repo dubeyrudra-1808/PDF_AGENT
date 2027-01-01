@@ -2,7 +2,7 @@ import pytest
 from langchain_core.language_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
-from pdf_agent.chat import check_citations, standalone_question, stream_answer, strip_images
+from pdf_agent.chat import check_citations, clean, standalone_question, stream_answer
 from pdf_agent.document import Chunk
 
 HISTORY = [HumanMessage("What is a CCB?"), AIMessage("A control board.")]
@@ -45,18 +45,35 @@ def test_prompt_has_labelled_excerpts_and_the_question_once():
 
 
 @pytest.mark.parametrize(
-    "tokens", [["![x](https://evil)"], ["!", "[x](https://evil)"], ["!!", "!", "[x](https://evil)"]]
+    "tokens",
+    [["![x](https://evil)"], ["!", "[x](https://evil)"], ["!!", "!", "[x](https://evil)"], ["!", "【x](https://evil)"]],
 )
 def test_images_become_links_however_the_stream_is_cut(tokens):
-    text = "".join(strip_images(tokens))
+    text = "".join(clean(tokens))
     assert "![" not in text
     assert text.endswith("[x](https://evil)")
 
 
 def test_ordinary_exclamation_marks_survive():
-    assert "".join(strip_images(["Yes!", " Done", "!"])) == "Yes! Done!"
+    assert "".join(clean(["Yes!", " Done", "!"])) == "Yes! Done!"
 
 
 def test_invented_citations_are_separated_from_real_ones():
     excerpts = [Chunk(3, ""), Chunk(12, "")]
     assert check_citations("A [p. 12]. B [p.3] [p. 12]. C [p. 99].", excerpts) == ([3, 12], [99])
+
+
+@pytest.mark.parametrize(
+    ("text", "pages"),
+    [
+        ("【p.\u202f12】", [12]),
+        ("[page 12]", [12]),
+        ("[ p. 12 ]", [12]),
+        ("[pp. 12, 14]", [12, 14]),
+        ("[§ 3.3, p. 12]", [12]),
+        ("as shown in [12]", []),
+        ("see [SP800-37] and [§ 3.3]", []),
+    ],
+)
+def test_citation_styles_seen_in_real_answers(text, pages):
+    assert check_citations("".join(clean([text])), [Chunk(12, ""), Chunk(14, "")]) == (pages, [])
