@@ -4,6 +4,7 @@ python -m evals.run retrieval                 # no API key needed
 python -m evals.run retrieval --doc ai-rmf --min-hit5 0.75   # the CI gate
 python -m evals.run followups                 # needs GROQ_API_KEY
 python -m evals.run answers                   # needs GROQ_API_KEY, slow on the free tier
+python -m evals.run grade                     # grades the saved answers again
 """
 
 import argparse
@@ -23,9 +24,17 @@ from dotenv import load_dotenv
 from groq import RateLimitError
 from langchain_core.messages import AIMessage, HumanMessage
 
-from pdf_agent.chat import MODELS, NOT_FOUND, check_citations, make_llm, standalone_question, stream_answer
+from pdf_agent.chat import (
+    MODELS,
+    NOT_FOUND,
+    check_citations,
+    claims_about,
+    make_llm,
+    standalone_question,
+    stream_answer,
+)
 from pdf_agent.document import CHUNK_OVERLAP, CHUNK_SIZE, Chunk, chunk_pages, extract_pages
-from pdf_agent.index import EMBED_MODEL, HybridIndex, load_models
+from pdf_agent.index import EMBED_MODEL, HybridIndex, load_models, matching_sentences
 
 HERE = Path(__file__).parent
 # Public-domain documents of the US government. The hash fails the run if a publisher replaces a file.
@@ -157,70 +166,95 @@ def followups(docs: list[str]) -> None:
     print(f"| as typed | {summarize(raw)} |\n| rewritten | {summarize(rewritten)} |")
 
 
-def answer(llm, index: HybridIndex, q: dict) -> dict:
-    def attempt():
-        text, first = "", None
-        start = time.perf_counter()
-        for token in stream_answer(llm, q["question"], excerpts, []):
-            if token and first is None:
-                first = time.perf_counter() - start
-            text += token
-        return {"answer": text, "first_s": first, "total_s": time.perf_counter() - start}
-
-    excerpts = index.select(q["question"])
-    return score({**q, **patiently(attempt)}, index, excerpts)
-
-
-def score(row: dict, index: HybridIndex, excerpts: list[Chunk]) -> dict:
-    text = row["answer"]
-    row["cited"], row["invented"] = check_citations(text, excerpts)
-    row["refused"] = NOT_FOUND in text
-    if row["evidence"]:
-        gold = {c.page for c in index.chunks if holds(c.text, row["evidence"])}
-        row["retrieved"] = first_hit(excerpts, row["evidence"]) is not None
-        row["correct"] = not row["refused"] and all(re.search(e, text, re.IGNORECASE) for e in row["expect"])
-        row["cites_evidence"] = bool(gold & set(row["cited"]))
-    return row
+def results_file(model: str) -> Path:
+    return HERE / "results" / f"{model.split('/')[-1]}.jsonl"
 
 
 def answers(docs: list[str], limit: int | None) -> None:
     indexes = build_indexes(docs)
     questions = read_questions("questions.jsonl", docs)[:: max(1, 60 // limit) if limit else 1]
+    excerpts = [indexes[q["doc"]].select(q["question"]) for q in questions]
 
-    def run(model: str) -> list[dict]:
+    def ask(llm, question: str, chunks: list[Chunk]) -> dict:
+        text, first = "", None
+        start = time.perf_counter()
+        for token in stream_answer(llm, question, chunks, []):
+            if token and first is None:
+                first = time.perf_counter() - start
+            text += token
+        return {"answer": text, "first_s": first, "total_s": time.perf_counter() - start}
+
+    def run(model: str) -> None:
         llm = make_llm(os.environ["GROQ_API_KEY"], [model])
-        out = HERE / "results" / f"{model.split('/')[-1]}.jsonl"
-        out.parent.mkdir(exist_ok=True)
-        rows = []
-        with out.open("w", encoding="utf-8") as f:
-            for q in questions:
-                rows.append(answer(llm, indexes[q["doc"]], q))
-                f.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
+        results_file(model).parent.mkdir(exist_ok=True)
+        with results_file(model).open("w", encoding="utf-8") as f:
+            for q, chunks in zip(questions, excerpts, strict=True):
+                f.write(json.dumps({**q, **patiently(ask, llm, q["question"], chunks)}, ensure_ascii=False) + "\n")
                 f.flush()
-        return rows
 
-    print(
-        "\n| model | correct | cites the evidence page | refuses unanswerable | wrongly refuses | invented citations "
-        "| p50 first token | p50 full answer |\n|---|---|---|---|---|---|---|---|"
-    )
     with ThreadPoolExecutor() as pool:  # rate limits are per model, so the models do not slow each other down
-        for model, rows in zip(MODELS, pool.map(run, MODELS), strict=True):
-            known = [r for r in rows if r["evidence"]]
-            unknown = [r for r in rows if not r["evidence"]]
-            print(
-                f"| {model} | {sum(r['correct'] for r in known)}/{len(known)} "
-                f"| {sum(r['cites_evidence'] for r in known)}/{len(known)} "
-                f"| {sum(r['refused'] for r in unknown)}/{len(unknown)} "
-                f"| {sum(r['refused'] for r in known)}/{len(known)} "
-                f"| {sum(len(r['invented']) for r in rows)} "
-                f"| {median(r['first_s'] for r in rows):.2f} s | {median(r['total_s'] for r in rows):.2f} s |"
-            )
+        list(pool.map(run, MODELS))
+    grade(docs, indexes)
+
+
+def grade(docs: list[str], indexes: dict[str, HybridIndex] | None = None) -> None:
+    """Grade the saved answers. Changing how answers are graded does not need new ones."""
+    indexes = indexes or build_indexes(docs)
+    questions = {q["question"]: q for q in read_questions("questions.jsonl", docs)}
+    excerpts = {}
+    print(
+        "\n| model | correct | cites the evidence page | highlights the evidence | refuses unanswerable "
+        "| wrongly refuses | invented citations | p50 first token | p50 / p95 full answer |\n"
+        "|---|---|---|---|---|---|---|---|---|"
+    )
+    for model in MODELS:
+        rows = [json.loads(line) for line in results_file(model).read_text("utf-8").splitlines()]
+        rows = [{**row, **questions[row["question"]]} for row in rows if row["question"] in questions]
+        for row in rows:
+            index, question = indexes[row["doc"]], row["question"]
+            if question not in excerpts:
+                excerpts[question] = index.select(question)
+            grade_one(row, index, excerpts[question])
+        results_file(model).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
+
+        known = [r for r in rows if r["evidence"]]
+        unknown = [r for r in rows if not r["evidence"]]
+        times = sorted(r["total_s"] for r in rows)
+        print(
+            f"| {model} | {sum(r['correct'] for r in known)}/{len(known)} "
+            f"| {sum(r['cites_evidence'] for r in known)}/{len(known)} "
+            f"| {sum(r['highlights_evidence'] for r in known)}/{len(known)} "
+            f"| {sum(r['refused'] for r in unknown)}/{len(unknown)} "
+            f"| {sum(r['refused'] for r in known)}/{len(known)} "
+            f"| {sum(len(r['invented']) for r in rows)} "
+            f"| {median(r['first_s'] for r in rows):.2f} s "
+            f"| {median(times):.2f} s / {times[int(0.95 * len(times))]:.2f} s |"
+        )
+
+
+def grade_one(row: dict, index: HybridIndex, excerpts: list[Chunk]) -> None:
+    text, evidence = row["answer"], row["evidence"]
+    row["cited"], row["invented"] = check_citations(text, excerpts)
+    row["refused"] = NOT_FOUND in text
+    if not evidence:
+        return
+    row["retrieved"] = first_hit(excerpts, evidence) is not None
+    row["correct"] = not row["refused"] and all(re.search(e, text, re.IGNORECASE) for e in row["expect"])
+    pages = {c.page for c in index.chunks if holds(c.text, evidence)} & set(row["cited"])
+    row["cites_evidence"] = bool(pages)
+    bright = [
+        sentence
+        for page in pages
+        for sentence in matching_sentences(claims_about(page, text), [c.text for c in excerpts if c.page == page])
+    ]
+    # The stored evidence is a part of a sentence, or runs over the end of one.
+    row["highlights_evidence"] = any(holds(b, evidence) or holds(evidence, b) for b in bright)
 
 
 if __name__ == "__main__":
     load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("suite", choices=["retrieval", "followups", "answers"])
+    parser.add_argument("suite", choices=["retrieval", "followups", "answers", "grade"])
     parser.add_argument("--doc", action="append", choices=DOCS, help="only this document (repeatable)")
     parser.add_argument("--min-hit5", type=float, default=0, help="fail if hit@5 is lower")
     parser.add_argument("--chunk-size", type=int, default=CHUNK_SIZE, help="retrieval only")
@@ -232,5 +266,7 @@ if __name__ == "__main__":
         retrieval(chosen, args.min_hit5, args.chunk_size, args.chunk_overlap)
     elif args.suite == "followups":
         followups(chosen)
-    else:
+    elif args.suite == "answers":
         answers(chosen, args.limit)
+    else:
+        grade(chosen)
