@@ -40,7 +40,7 @@ def test_answer_shows_sources_and_flags_invented_citations(app):
     assert not app.exception
     assert "voluntary" in app.chat_message[1].markdown[0].value
     assert "999" in app.warning[0].value
-    assert "5 excerpts" in app.expander[0].label
+    assert app.expander[0].label == "Sources: 5 excerpts. Cited pages: 7"
 
 
 def test_same_file_name_with_other_content_gets_its_own_index_and_chat(app):

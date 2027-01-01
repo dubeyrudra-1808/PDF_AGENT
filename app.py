@@ -49,9 +49,11 @@ def build_index(data: bytes) -> HybridIndex:
 def show_sources(answer: str, excerpts) -> None:
     cited, invented = check_citations(answer, excerpts)
     if invented:
-        pages = ", ".join(map(str, invented))
-        st.warning(f"The answer cites pages that were not retrieved ({pages}). Do not rely on those claims.")
-    with st.expander(f"Sources: {len(excerpts)} excerpts searched, {len(cited)} pages cited"):
+        st.warning(
+            f"The answer cites pages that it was not shown: {', '.join(map(str, invented))}. Do not rely on them."
+        )
+    pages = ", ".join(map(str, cited)) or "none"
+    with st.expander(f"Sources: {len(excerpts)} excerpts. Cited pages: {pages}"):
         for chunk in excerpts:
             st.markdown(f"**Page {chunk.page}**{' (cited)' if chunk.page in cited else ''}")
             st.text(chunk.text)
