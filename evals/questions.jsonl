@@ -1,0 +1,60 @@
+{"doc": "ai-rmf", "question": "What four functions make up the framework's Core?", "evidence": "the Core is composed of four functions", "expect": ["govern", "map", "measure", "manage"]}
+{"doc": "ai-rmf", "question": "Does NIST tell organizations how much risk is acceptable?", "evidence": "it does not prescribe risk tolerance", "expect": ["\\b(no|not)\\b"]}
+{"doc": "ai-rmf", "question": "Which law directed NIST to create this framework?", "evidence": "National Artificial Intelligence Initiative Act of 2020", "expect": ["National (AI|Artificial Intelligence) Initiative Act"]}
+{"doc": "ai-rmf", "question": "Are companies required to adopt the framework?", "evidence": "The Framework is intended to be\nvoluntary", "expect": ["voluntary"]}
+{"doc": "ai-rmf", "question": "Which trustworthiness characteristic is the foundation for all the others?", "evidence": "Valid & Reliable is a necessary condition of", "expect": ["valid", "reliable"]}
+{"doc": "ai-rmf", "question": "How is accuracy defined?", "evidence": "closeness of results of observations", "expect": ["closeness"]}
+{"doc": "ai-rmf", "question": "What is the difference between security and resilience?", "evidence": "resilience is the ability to return to normal function after an unexpected adverse event", "expect": ["return to normal|recover", "attack"]}
+{"doc": "ai-rmf", "question": "What kind of safety risk should be handled first?", "evidence": "risk of serious injury or death call for the most urgent prioritization", "expect": ["injury|death"]}
+{"doc": "ai-rmf", "question": "What does GOVERN 6.2 require?", "evidence": "GOVERN 6.2: Contingency processes are in place", "expect": ["contingency", "third.party"]}
+{"doc": "ai-rmf", "question": "What does MEASURE 3.3 ask for?", "evidence": "MEASURE 3.3: Feedback processes for end users", "expect": ["feedback", "appeal"]}
+{"doc": "ai-rmf", "question": "Why is trying to remove every possible risk a bad idea?", "evidence": "Attempting to eliminate negative risk entirely can be counterproductive", "expect": ["counterproductive|not all|resource"]}
+{"doc": "ai-rmf", "question": "Why can lab measurements of AI risk be misleading?", "evidence": "these measurements may differ\nfrom risks that emerge in operational, real-world settings", "expect": ["real.world|operational"]}
+{"doc": "ai-rmf", "question": "Why might an AI model need upkeep more often than ordinary software?", "evidence": "AI systems may require more frequent maintenance", "expect": ["drift"]}
+{"doc": "ai-rmf", "question": "What mistaken belief do people often hold about AI compared with human judgment?", "evidence": "often perceived as being more objective than humans", "expect": ["objective"]}
+{"doc": "ai-rmf", "question": "What goes wrong when training data ages?", "evidence": "may become stale or outdated relative to deployment context", "expect": ["stale|outdated|detached"]}
+{"doc": "ai-rmf", "question": "What does the MANAGE function involve?", "evidence": "The MANAGE function entails allocating risk resources", "expect": ["resources"]}
+{"doc": "zero-trust", "question": "Which component makes the final call on whether someone gets access?", "evidence": "responsible for the ultimate decision to grant", "expect": ["policy engine"]}
+{"doc": "zero-trust", "question": "What does the policy administrator do?", "evidence": "responsible for establishing and/or\nshutting down the communication path", "expect": ["communication path|connection|session"]}
+{"doc": "zero-trust", "question": "What everyday place is used as an analogy for the implicit trust zone?", "evidence": "consider the passenger screening model in an airport", "expect": ["airport"]}
+{"doc": "zero-trust", "question": "Is a device trusted because it is plugged into the office network?", "evidence": "trust should not be automatically granted based on the device", "expect": ["\\b(no|not)\\b"]}
+{"doc": "zero-trust", "question": "For how long is access to a resource granted?", "evidence": "Access to individual enterprise resources is granted on a per-session basis", "expect": ["session"]}
+{"doc": "zero-trust", "question": "What are the three approaches to building a zero trust architecture?", "evidence": "The approaches include enhanced identity governance", "expect": ["identity governance", "micro.?segmentation", "network"]}
+{"doc": "zero-trust", "question": "What is the difference between a singular and a contextual trust algorithm?", "evidence": "A singular TA treats each request individually", "expect": ["history"]}
+{"doc": "zero-trust", "question": "What is a downside of running applications in sandboxes?", "evidence": "enterprises must maintain these sandboxed applications for all", "expect": ["maintain|visibility|effort"]}
+{"doc": "zero-trust", "question": "Do the tenets apply to a public web page that needs no login?", "evidence": "the tenets of ZTA do not directly apply", "expect": ["\\b(no|not)\\b"]}
+{"doc": "zero-trust", "question": "What is the main danger of letting automation enforce policy?", "evidence": "the possibility of false positives", "expect": ["false.positive", "false.negative"]}
+{"doc": "zero-trust", "question": "Can a company switch to zero trust in one technology upgrade?", "evidence": "It is unlikely that any significant enterprise can migrate to zero trust in a single technology", "expect": ["\\b(no|not|unlikely)\\b"]}
+{"doc": "zero-trust", "question": "What has to be surveyed before starting a deployment?", "evidence": "there should be a survey of assets", "expect": ["assets", "workflows|data flows"]}
+{"doc": "zero-trust", "question": "What does the PKI component do?", "evidence": "responsible for generating\nand logging certificates", "expect": ["certificate"]}
+{"doc": "zero-trust", "question": "What is the SIEM system for?", "evidence": "information for later analysis", "expect": ["security", "analy|polic"]}
+{"doc": "zero-trust", "question": "If traffic is encrypted, what can the company still learn from it?", "evidence": "The enterprise can collect metadata", "expect": ["metadata"]}
+{"doc": "zero-trust", "question": "How should an app in one cloud reach data stored with another cloud provider?", "evidence": "should be able to connect directly to the\ndata source hosted in Cloud Provider B", "expect": ["direct"]}
+{"doc": "nasa-se", "question": "How much of the life cycle cost is already committed during design?", "evidence": "design itself will commit about 75% of the life cycle", "expect": ["75"]}
+{"doc": "nasa-se", "question": "How many common technical processes does NPR 7123.1 require?", "evidence": "the 17 common technical processes required in NPR7123.1", "expect": ["17|seventeen"]}
+{"doc": "nasa-se", "question": "What happens to geostationary satellites at the end of their life?", "evidence": "so they are boosted to a higher orbit", "expect": ["higher\\W.*orbit"]}
+{"doc": "nasa-se", "question": "How are small satellites in low orbit disposed of?", "evidence": "satellite eventually burns up", "expect": ["burn"]}
+{"doc": "nasa-se", "question": "If cost has to drop but performance cannot, what must be accepted?", "evidence": "To reduce cost at constant performance, higher risks must be accepted", "expect": ["risk"]}
+{"doc": "nasa-se", "question": "Who chairs the Configuration Control Board?", "evidence": "chaired by someone with program/project\nchange authority", "expect": ["change authority"]}
+{"doc": "nasa-se", "question": "What is the difference between iterative and recursive application of a process?", "evidence": "application of a process to the same\nproduct or set of products", "expect": ["same\\W+product", "next|layer|level"]}
+{"doc": "nasa-se", "question": "Why should engineers not settle on one design too early?", "evidence": "a premature focus on a single design is to permit discovery", "expect": ["best design|best"]}
+{"doc": "nasa-se", "question": "What is concurrent engineering?", "evidence": "Concurrent Engineering: Design in parallel", "expect": ["parallel"]}
+{"doc": "nasa-se", "question": "What is earned value?", "evidence": "Earned Value: The sum of the budgeted cost for tasks", "expect": ["budgeted cost"]}
+{"doc": "nasa-se", "question": "What does the Flight Readiness Review examine?", "evidence": "The FRR examines tests,", "expect": ["tests", "readiness|safe"]}
+{"doc": "nasa-se", "question": "How can you check that fixing one defect did not break something that used to work?", "evidence": "Regression testing, a formal process of rerunning", "expect": ["regression"]}
+{"doc": "nasa-se", "question": "Can a reused part rely on the testing it passed in its original system?", "evidence": "should not be\nrelied upon in a different system", "expect": ["\\b(no|not)\\b"]}
+{"doc": "nasa-se", "question": "Which NPR covers orbital debris?", "evidence": "To limit space debris, NPR 8715.6", "expect": ["8715\\.6"]}
+{"doc": "nasa-se", "question": "What is a context diagram?", "evidence": "Context Diagram: A diagram that shows external systems", "expect": ["external systems"]}
+{"doc": "nasa-se", "question": "How does NASA define a system?", "evidence": "combination of elements that function together", "expect": ["elements", "together"]}
+{"doc": "ai-rmf", "question": "What fine does NIST impose for not following the framework?", "evidence": null}
+{"doc": "ai-rmf", "question": "How many parameters does GPT-4 have?", "evidence": null}
+{"doc": "ai-rmf", "question": "What does GOVERN 9.1 require?", "evidence": null}
+{"doc": "ai-rmf", "question": "Which companies are certified as compliant with the AI RMF?", "evidence": null}
+{"doc": "zero-trust", "question": "How much does a zero trust migration cost on average?", "evidence": null}
+{"doc": "zero-trust", "question": "Which vendor's zero trust product does NIST recommend?", "evidence": null}
+{"doc": "zero-trust", "question": "What encryption key length must policy enforcement points use?", "evidence": null}
+{"doc": "zero-trust", "question": "Who invented the blockchain?", "evidence": null}
+{"doc": "nasa-se", "question": "What is the annual salary of a NASA systems engineer?", "evidence": null}
+{"doc": "nasa-se", "question": "How many people were on the Apollo 11 crew?", "evidence": null}
+{"doc": "nasa-se", "question": "What programming language does NASA require for flight software?", "evidence": null}
+{"doc": "nasa-se", "question": "What was the total cost of the James Webb Space Telescope?", "evidence": null}
