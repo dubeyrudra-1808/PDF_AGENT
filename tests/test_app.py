@@ -1,3 +1,5 @@
+import sys
+
 import httpx
 import pytest
 import streamlit as st
@@ -117,3 +119,18 @@ def test_groq_errors_are_explained(app, monkeypatch, error, status, message):
     ask(upload(app, "alpha document"), "alpha?")
     assert message in app.error[0].value
     assert app.session_state.turns == []
+
+
+@pytest.mark.parametrize("loaded", [None, 1])
+def test_deploy_into_a_running_process_reloads_the_package(app, monkeypatch, loaded):
+    before = {name: module for name, module in sys.modules.items() if name.split(".")[0] == "pdf_agent"}
+    monkeypatch.setattr(pdf_agent, "LOADED", loaded)
+    try:
+        app.run()
+        assert not app.exception
+        assert sys.modules["pdf_agent.chat"] is not before["pdf_agent.chat"]
+        reloaded = sys.modules["pdf_agent.chat"]
+        app.run()
+        assert sys.modules["pdf_agent.chat"] is reloaded
+    finally:
+        sys.modules.update(before)  # the other tests patch these

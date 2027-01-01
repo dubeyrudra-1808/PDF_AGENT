@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -9,6 +10,15 @@ import streamlit as st
 from dotenv import load_dotenv
 from groq import APIError, AuthenticationError, RateLimitError
 from langchain_core.messages import AIMessage, HumanMessage
+
+import pdf_agent
+
+# Streamlit Cloud pulls new code into the running process, which keeps every module that it has already imported.
+# A new app.py then calls old functions, so drop the package when its files have changed.
+if getattr(pdf_agent, "LOADED", None) is None or pdf_agent.version() != pdf_agent.LOADED:
+    for name in [name for name in sys.modules if name.split(".")[0] == "pdf_agent"]:
+        del sys.modules[name]
+    st.cache_resource.clear()
 
 from pdf_agent.chat import check_citations, claims_about, make_llm, standalone_question, stream_answer
 from pdf_agent.document import PdfError, chunk_pages, extract_pages, render_page

@@ -10,5 +10,6 @@ line-length = 120
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
+"app.py" = ["E402"]  # it drops outdated modules before it imports them
 "tests/*" = ["S101"]
 "evals/*" = ["S310"]  # only opens the fixed https URLs in DOCS
