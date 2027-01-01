@@ -57,7 +57,9 @@ Ten questions such as "Who leads it?", each after one earlier question and answe
 | Model response time, median / 95th percentile | 0.49 s / 0.75 s | 0.54 s / 0.78 s |
 
 Answers are graded by patterns, not by another model. Every answer is in [`evals/results`](evals/results), so you can
-check the grading. The response time does not include the search.
+check the grading. The response time does not include the search, which takes 0.2 to 0.3 s on a GitHub runner.
+
+On the live app, with everything included, an answer takes about 2 s. The 297-page document opens in 35 s.
 
 ## How it works
 
