@@ -106,6 +106,14 @@ def fuse(rankings: list[list[int]]) -> list[int]:
     return sorted(scores, key=scores.get, reverse=True)
 
 
+def matching_sentences(claim: str, passages: list[str], k: int = 3) -> list[str]:
+    """The sentences of the passages that share the most telling words with the claim."""
+    sentences = {s.strip() for p in passages for s in re.split(r"(?<=[.!?;])\s+|\n(?=[•-])", p) if s.strip()}
+    # Passages overlap and start in the middle of sentences. Keep only the longest version of each.
+    whole = [s for s in sorted(sentences) if not any(s != other and s in other for other in sentences)]
+    return [whole[i] for i in BM25(whole).rank(claim, k)]
+
+
 def tokenize(text: str) -> list[str]:
     """Lowercase words. Identifiers such as "7123.1" and "800-207" stay whole."""
     return re.findall(r"[a-z0-9]+(?:[.\-][a-z0-9]+)*", text.lower())

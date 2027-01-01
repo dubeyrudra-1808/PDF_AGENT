@@ -2,7 +2,7 @@ import pytest
 from langchain_core.language_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
-from pdf_agent.chat import check_citations, clean, standalone_question, stream_answer
+from pdf_agent.chat import check_citations, claims_about, clean, standalone_question, stream_answer
 from pdf_agent.document import Chunk
 
 HISTORY = [HumanMessage("What is a CCB?"), AIMessage("A control board.")]
@@ -78,3 +78,12 @@ def test_invented_citations_are_separated_from_real_ones():
 )
 def test_citation_styles_seen_in_real_answers(text, pages):
     assert check_citations("".join(clean([text])), [Chunk(12, ""), Chunk(14, "")]) == (pages, [])
+
+
+def test_claims_about_a_page_are_the_lines_that_cite_it():
+    answer = "- Costs rise [p. 3]\n- Ada leads [p. 12]\n- Both matter [p. 3] [p. 12]"
+    assert claims_about(12, answer) == "- Ada leads [p. 12]\n- Both matter [p. 3] [p. 12]"
+
+
+def test_citation_on_its_own_line_belongs_to_the_line_before():
+    assert claims_about(12, "Costs rise. [p. 3]\n\nAda leads.   \n[p. 12]") == "Ada leads. [p. 12]"

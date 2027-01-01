@@ -10,14 +10,15 @@ from dotenv import load_dotenv
 from groq import APIError, AuthenticationError, RateLimitError
 from langchain_core.messages import AIMessage, HumanMessage
 
-from pdf_agent.chat import check_citations, make_llm, standalone_question, stream_answer
+from pdf_agent.chat import check_citations, claims_about, make_llm, standalone_question, stream_answer
 from pdf_agent.document import PdfError, chunk_pages, extract_pages, render_page
-from pdf_agent.index import HybridIndex, asks_for_overview, load_models
+from pdf_agent.index import HybridIndex, asks_for_overview, load_models, matching_sentences
 
 SAMPLE = Path(__file__).parent / "samples/nist-ai-rmf.pdf"
 SAMPLE_NAME = "NIST AI Risk Management Framework"
 STARTERS = ["What is this document about?", "What are the key points?"]
 SAMPLE_STARTERS = [*STARTERS, "Does NIST tell organizations how much risk is acceptable?"]
+PALE, BRIGHT = "#fff6cc", "#ffdd57"
 ISSUES = "https://github.com/dubeyrudra-1808/PDF_AGENT/issues"
 
 logging.basicConfig(format="%(asctime)s %(name)s %(message)s")
@@ -75,9 +76,12 @@ def landing_page() -> None:
 
 
 @st.dialog("Source", width="large")
-def show_page(page: int, passages: list[str]) -> None:
-    caption = f"Page {page} of {st.session_state.name}. The model read the highlighted text."
-    st.image(render_page(st.session_state.data, page, passages), caption=caption, alt=caption)
+def show_page(page: int, answer: str, passages: list[str]) -> None:
+    best = matching_sentences(claims_about(page, answer), passages)
+    marks = [(text, PALE) for text in passages] + [(text, BRIGHT) for text in best]
+    st.caption("The model read the pale text. The bright sentences match its answer best.")
+    title = f"Page {page} of {st.session_state.name}"
+    st.image(render_page(st.session_state.data, page, marks), caption=title, alt=title)
 
 
 def show_answer(turn: int, question: str, answer: str, excerpts) -> None:
@@ -91,7 +95,7 @@ def show_answer(turn: int, question: str, answer: str, excerpts) -> None:
     with st.container(horizontal=True):
         for page in cited:
             if st.button(f"Show page {page}", key=f"page-{turn}-{page}"):
-                show_page(page, [c.text for c in excerpts if c.page == page])
+                show_page(page, answer, [c.text for c in excerpts if c.page == page])
 
 
 def transcript() -> str:

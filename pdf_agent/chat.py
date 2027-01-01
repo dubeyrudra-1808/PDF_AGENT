@@ -80,3 +80,9 @@ def check_citations(answer: str, excerpts: list[Chunk]) -> tuple[list[int], list
     # A bare [12] may also be a reference that the document itself uses, so it never counts as made up.
     bare = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
     return sorted((cited | bare) & shown), sorted(cited - shown)
+
+
+def claims_about(page: int, answer: str) -> str:
+    """The lines of the answer that cite the page."""
+    answer = re.sub(r"\s*\n\s*(?=\[)", " ", answer)  # a citation on its own line belongs to the line before it
+    return "\n".join(line for line in answer.splitlines() if check_citations(line, [Chunk(page, "")])[0])

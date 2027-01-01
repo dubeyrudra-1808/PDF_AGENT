@@ -47,22 +47,22 @@ def chunk_pages(pages: list[str], size: int = CHUNK_SIZE, overlap: int = CHUNK_O
     return chunks
 
 
-def render_page(data: bytes, number: int, passages: list[str]) -> Image.Image:
-    """Draw a page with the passages highlighted."""
+def render_page(data: bytes, number: int, marks: list[tuple[str, str]]) -> Image.Image:
+    """Draw a page with passages highlighted. The marks are (passage, color), and later ones cover earlier ones."""
     with _pdfium_lock, pdfium.PdfDocument(data) as pdf:
         page = pdf[number - 1]
         bitmap = page.render(scale=2)
         to_pixels = bitmap.get_posconv(page).to_bitmap
         image = bitmap.to_pil().convert("RGB")
-        marks = Image.new("RGB", image.size, "white")
-        draw = ImageDraw.Draw(marks)
+        colors = Image.new("RGB", image.size, "white")
+        draw = ImageDraw.Draw(colors)
 
         # Passages were cleaned and trimmed, so compare without whitespace and line-break marks.
         textpage = page.get_textpage()
         text = textpage.get_text_range()
         kept = [i for i, char in enumerate(text) if not char.isspace() and char not in "\ufffe\x00"]
         compact = "".join(text[i] for i in kept)
-        for passage in passages:
+        for passage, color in marks:
             wanted = "".join(passage.split())
             start = compact.find(wanted)
             if start == -1:
@@ -71,8 +71,8 @@ def render_page(data: bytes, number: int, passages: list[str]) -> Image.Image:
             for n in range(textpage.count_rects(first, last - first + 1)):
                 left, bottom, right, top = textpage.get_rect(n)
                 (x0, y0), (x1, y1) = to_pixels(left, top), to_pixels(right, bottom)
-                draw.rectangle((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)), fill="#ffe97a")
-        return ImageChops.multiply(image, marks)
+                draw.rectangle((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)), fill=color)
+        return ImageChops.multiply(image, colors)
 
 
 def _clean(text: str) -> str:

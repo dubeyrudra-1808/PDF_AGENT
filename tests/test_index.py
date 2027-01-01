@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from pdf_agent.document import Chunk
-from pdf_agent.index import BM25, HybridIndex, asks_for_overview, fuse, tokenize
+from pdf_agent.index import BM25, HybridIndex, asks_for_overview, fuse, matching_sentences, tokenize
 
 
 def test_identifiers_stay_whole():
@@ -88,3 +88,8 @@ def test_overview_covers_the_whole_document_in_order(models):
 
 def test_overview_of_a_single_chunk(models):
     assert HybridIndex([Chunk(1, "all of it")], *models).select("Summarize this") == [Chunk(1, "all of it")]
+
+
+def test_matching_sentences_come_from_overlapping_passages_once():
+    passages = ["Costs rise late. The board is chaired by Ada.", "chaired by Ada. Meetings are weekly."]
+    assert matching_sentences("Ada chairs the board", passages, k=2) == ["The board is chaired by Ada."]

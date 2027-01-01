@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import make_pdf
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
 from pdf_agent import document
 from pdf_agent.document import PdfError, chunk_pages, extract_pages, render_page
@@ -52,18 +52,26 @@ def test_parallel_sessions_can_extract_at_the_same_time():
             assert pages == [f"doc {n} page {p}" for p in range(20)]
 
 
-def yellow_box(image):
-    red, _, blue = image.split()
-    return ImageChops.subtract(red, blue).getbbox()
+def box_of(color, image):
+    """The area that has exactly this color."""
+    return (
+        ImageChops.difference(image, Image.new("RGB", image.size, color))
+        .convert("L")
+        .point(lambda d: 255 * (d == 0))
+        .getbbox()
+    )
 
 
-def test_passage_is_highlighted_where_it_stands():
+def test_passages_are_highlighted_where_they_stand():
     data = make_pdf("other page", "before the passage after")
-    left, top, right, bottom = yellow_box(render_page(data, 2, ["the  passage"]))  # spacing may differ
-    everything = yellow_box(render_page(data, 2, ["before the passage after"]))
+    image = render_page(
+        data, 2, [("before the passage after", "#ffff00"), ("the  passage", "#00ff00")]
+    )  # spacing differs
+    left, top, right, bottom = box_of("#00ff00", image)
+    everything = box_of("#ffff00", image)
     assert everything[0] < left < right < everything[2]
-    assert top < (792 - 700) * 2 <= bottom  # the text stands at y=700 of 792, drawn at double size
+    assert top < (792 - 700) * 2 <= bottom + 1  # the text stands at y=700 of 792, drawn at double size
 
 
 def test_unknown_passage_leaves_the_page_unmarked():
-    assert yellow_box(render_page(make_pdf("some text"), 1, ["not there"])) is None
+    assert box_of("#ffff00", render_page(make_pdf("some text"), 1, [("not there", "#ffff00")])) is None
