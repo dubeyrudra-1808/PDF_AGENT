@@ -31,10 +31,9 @@ def main() -> None:
         try:
             if not (question := input("\n> ").strip()):
                 continue
+            standalone = standalone_question(llm, question, history)
             answer = ""
-            for token in stream_answer(
-                llm, question, index.select(standalone_question(llm, question, history)), history
-            ):
+            for token in stream_answer(llm, standalone, index.select(standalone)):
                 print(token, end="", flush=True)
                 answer += token
             print()

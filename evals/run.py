@@ -178,7 +178,7 @@ def answers(docs: list[str], limit: int | None) -> None:
     def ask(llm, question: str, chunks: list[Chunk]) -> dict:
         text, first = "", None
         start = time.perf_counter()
-        for token in stream_answer(llm, question, chunks, []):
+        for token in stream_answer(llm, question, chunks):
             if token and first is None:
                 first = time.perf_counter() - start
             text += token
