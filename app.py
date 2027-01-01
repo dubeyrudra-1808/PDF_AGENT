@@ -111,9 +111,10 @@ def reply(question: str, key: str) -> None:
         try:
             llm = groq_client(key)
             start = time.perf_counter()
-            excerpts = build_index(st.session_state.data).select(standalone_question(llm, question, history))
+            standalone = standalone_question(llm, question, history)
+            excerpts = build_index(st.session_state.data).select(standalone)
             found = time.perf_counter()
-            answer = st.write_stream(stream_answer(llm, question, excerpts, history))
+            answer = st.write_stream(stream_answer(llm, standalone, excerpts))
         except AuthenticationError:
             st.error("Groq did not accept this API key. Check it in the sidebar.")
         except RateLimitError:

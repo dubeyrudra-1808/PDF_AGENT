@@ -37,7 +37,7 @@ def test_empty_rewrite_falls_back_to_the_question():
 
 def test_prompt_has_labelled_excerpts_and_the_question_once():
     llm = Recorder(responses=["The chair [p. 4]"], seen=[])
-    answer = "".join(stream_answer(llm, "Who leads it?", [Chunk(4, "The chair leads.")], HISTORY))
+    answer = "".join(stream_answer(llm, "Who leads it?", [Chunk(4, "The chair leads.")]))
     assert answer == "The chair [p. 4]"
     [messages] = llm.seen
     assert '<excerpt page="4">' in messages[-1].content
@@ -70,6 +70,7 @@ def test_invented_citations_are_separated_from_real_ones():
         ("[page 12]", [12]),
         ("[ p. 12 ]", [12]),
         ("[pp. 12, 14]", [12, 14]),
+        ("[p. 12\u201114]", [12, 14]),
         ("[§ 3.3, p. 12]", [12]),
         ("[12]", [12]),
         ("a reference like [99]", []),

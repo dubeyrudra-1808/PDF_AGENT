@@ -43,7 +43,9 @@ Ten questions such as "Who leads it?", each after one earlier question and answe
 | Search query | hit@1 | hit@3 | hit@5 |
 |---|---|---|---|
 | As typed | 3/10 | 3/10 | 5/10 |
-| **Rewritten by the model (the app)** | **6/10** | **7/10** | **7/10** |
+| **Rewritten by the model** | **6/10** | **7/10** | **7/10** |
+
+Measured before the rewrite was limited to replacing references, as described below.
 
 ### Answers
 
@@ -97,6 +99,11 @@ that introduce or conclude the document, and samples spread evenly over it. The 
 was embedding similarity, but it does not separate them: "tl;dr" scored 0.13, and "What are the key points of the GOVERN
 function?", which is an ordinary question, scored 0.59. A plain rule works better. A question is about the whole document
 when it has no content words at all.
+
+**A follow-up is rewritten, and nothing more.** "Who decides it?" becomes a full question, which then goes to the search
+and to the answering model without the chat. The first prompt also reworded questions that were already complete. On the
+live app, that made the fallback model miss an answer that it finds for the original wording. Now only words that point
+back to the chat are replaced.
 
 **Exact vector search.** A PDF gives a few thousand chunks at most. `IndexFlatIP` compares 1,106 of them in
 0.2 ms, and an approximate index would only lose recall.
