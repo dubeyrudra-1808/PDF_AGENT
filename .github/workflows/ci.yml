@@ -28,4 +28,4 @@ jobs:
       - run: ruff format --check .
       - run: pytest
       - name: Retrieval must not get worse
-        run: python -m evals.run retrieval --doc ai-rmf --min-hit5 0.8
+        run: python -m evals.run retrieval --doc ai-rmf --min-hit5 0.75

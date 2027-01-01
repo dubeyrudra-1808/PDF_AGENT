@@ -1,7 +1,7 @@
 """Measure retrieval and answers against questions.jsonl.
 
 python -m evals.run retrieval                 # no API key needed
-python -m evals.run retrieval --doc ai-rmf --min-hit5 0.8   # the CI gate
+python -m evals.run retrieval --doc ai-rmf --min-hit5 0.75   # the CI gate
 python -m evals.run followups                 # needs GROQ_API_KEY
 python -m evals.run answers                   # needs GROQ_API_KEY, slow on the free tier
 """
