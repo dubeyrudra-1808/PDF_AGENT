@@ -2,11 +2,20 @@
 
 [![CI](https://github.com/dubeyrudra-1808/PDF_AGENT/actions/workflows/ci.yml/badge.svg)](https://github.com/dubeyrudra-1808/PDF_AGENT/actions/workflows/ci.yml)
 
-Ask a PDF questions and get answers that cite their pages. When the document has no answer, it says so.
+Ask a PDF anything, and check the answer in one click. Every citation opens the page with the passage highlighted.
 
-**[Live demo](https://pdf-ai-agent.streamlit.app/)**. No PDF at hand? Turn on the sample document in the sidebar.
+**[Try it](https://pdf-ai-agent.streamlit.app/)**. There is a sample document if you have no PDF at hand.
 
-![A question, a follow-up and a question that the document does not answer](docs/screenshot.png)
+| Ask | Check |
+|---|---|
+| ![A summary, a question and a follow-up, each with a button for the cited page](docs/chat.png) | ![The cited page. What the model read is pale yellow, and the matching sentences are bright](docs/source.png) |
+
+- **Answers you can check.** Open a cited page to see what the model read, with the sentences that match the answer in bright yellow.
+- **Honest about gaps.** When the document does not answer the question, it says so.
+- **Summaries and follow-up questions.** "Summarize this" and "who decides that?" both work.
+- **Careful with your file.** It stays in memory and is never saved. The language model on Groq gets the chat and the
+  matching passages, not the file.
+- **Yours to keep.** Download the conversation as Markdown.
 
 ## Results
 
@@ -41,10 +50,11 @@ Ten questions such as "Who leads it?", each after one earlier question and answe
 | | gpt-oss-120b (the app) | gpt-oss-20b (the fallback) |
 |---|---|---|
 | Correct | 47/48 | 45/48 |
-| Cites the page with the stored sentence | 45/48 | 38/48 |
+| Cites the page with the stored sentence | 45/48 | 41/48 |
+| Shows that sentence in bright yellow | 43/48 | 37/48 |
 | Says so when the document has no answer | 12/12 | 12/12 |
 | Cites a page that it was not shown | 0 | 0 |
-| Model response time, median / 95th percentile | 0.49 s / 0.73 s | 0.54 s / 0.76 s |
+| Model response time, median / 95th percentile | 0.49 s / 0.75 s | 0.54 s / 0.78 s |
 
 Answers are graded by patterns, not by another model. Every answer is in [`evals/results`](evals/results), so you can
 check the grading. The response time does not include the search.
@@ -66,8 +76,8 @@ flowchart LR
 
 | File | Contents |
 |---|---|
-| `pdf_agent/document.py` | PDF bytes to chunks that know their page |
-| `pdf_agent/index.py` | FAISS, BM25, rank fusion and reranking |
+| `pdf_agent/document.py` | PDF bytes to chunks that know their page, and the page viewer |
+| `pdf_agent/index.py` | FAISS, BM25, rank fusion, reranking, and the selection for summaries |
 | `pdf_agent/chat.py` | Prompts, model fallback, streaming, citation check |
 | `app.py`, `pdf_agent/__main__.py` | Web and terminal interfaces |
 | `evals/` | Questions, runner and the raw model answers |
@@ -76,8 +86,15 @@ flowchart LR
 
 **Hybrid search, then a reranker.** Embeddings understand paraphrases but blur identifiers such as `GOVERN 6.2`. BM25
 does the opposite. Merging the two is not enough: in the table, hybrid search alone is no better than vectors alone. It
-pays off as the input of a cross-encoder, which reads the question and a chunk together. The rankings are merged by rank (reciprocal rank fusion), because their scores are not comparable. Reranking 20
-candidates instead of 10 found one more answer for twice the CPU time, so the app reranks 10.
+pays off as the input of a cross-encoder, which reads the question and a chunk together. The rankings are merged by rank
+(reciprocal rank fusion), because their scores are not comparable. Reranking 20 candidates instead of 10 found one more
+answer for twice the CPU time, so the app reranks 10.
+
+**Summaries do not use search.** No passage answers "summarize this", so the model gets 12 passages instead: the ones
+that introduce or conclude the document, and samples spread evenly over it. The obvious way to recognize such questions
+was embedding similarity, but it does not separate them: "tl;dr" scored 0.13, and "What are the key points of the GOVERN
+function?", which is an ordinary question, scored 0.59. A plain rule works better. A question is about the whole document
+when it has no content words at all.
 
 **Exact vector search.** A PDF gives a few thousand chunks at most. `IndexFlatIP` compares 1,106 of them in
 0.2 ms, and an approximate index would only lose recall.
@@ -85,9 +102,13 @@ candidates instead of 10 found one more answer for twice the CPU time, so the ap
 **Chunks never cross a page.** Each chunk then has exactly one page to cite. The cost is that a sentence which runs over
 a page break is split.
 
+**Two shades of yellow.** The model often reads most of a page, and a page that is all yellow shows nothing. So what it
+read is pale, and the three sentences that share the most telling words with the answer are bright. BM25 picks them, so
+this needs no extra model call.
+
 **Citations are checked in code.** The prompt asks for them, but a prompt is not a guarantee. The app compares each
 cited page with the pages that the model was shown, and warns when one does not match. The evals showed that the models
-also write `【p. 12】` and `[page 12]`, which the first parser silently missed.
+also write `【p. 12】` and `[12]`, which the first parser silently missed.
 
 **Indexes are keyed by content and kept in memory.** The first version stored them on disk under the file name, so two
 people who each uploaded a `resume.pdf` got each other's index. Uploads are now never written to disk.
@@ -99,13 +120,17 @@ URL. The prompt marks excerpts as data, and the output filter turns images into 
 thread-safe, so a lock guards it.
 
 **A fallback model.** Groq shut down the model that the first version used, and the app broke. Groq also limits requests
-per model. When the first model fails for either reason, the second one answers.
+per model. When the first model fails for either reason, the second one answers. Because that can hide a loss, a daily
+job asks each model a question and fails loudly.
 
 ## Limits
 
 - Scanned PDFs are rejected with an explanation, because there is no OCR.
 - Tables and figures are read as plain text, so questions about them are less reliable.
-- The free Groq tier allows 100 requests per model and day. The demo shares that quota among all visitors.
+- A summary is based on 12 passages, not on every page. The app says so under the answer.
+- The search models are trained on English. Other languages work less well.
+- Page numbers count from the start of the file, so they can differ from the numbers printed on the pages.
+- The free Groq tier allows 100 requests per model and day, and visitors share it. Anyone can add their own free key.
 - The test questions were written for this project, and 60 is a small set. Differences of two or three questions are
   noise. The search settings were chosen on the same questions, so expect somewhat lower numbers on other documents.
 
@@ -131,6 +156,9 @@ On Streamlit Cloud, put the key in the app's secrets:
 API_KEY = "gsk_..."
 ```
 
+Without a key, the app asks each visitor for their own. For the daily health check, add the key to the GitHub repository
+as the secret `GROQ_API_KEY`.
+
 ## Test it
 
 ```bash
@@ -139,6 +167,8 @@ pytest                              # seconds, no key and no model download
 python -m evals.run retrieval       # no key needed; add --chunk-size 500 --chunk-overlap 50 for the first version
 python -m evals.run followups
 python -m evals.run answers         # slow on the free tier, because of its rate limits
+python -m evals.run grade           # grades the saved answers again, no key needed
+LIVE=1 pytest tests/test_live.py    # the daily health check
 ```
 
 CI runs the linter, the tests and a retrieval check that fails when hit@5 on the sample document falls below 75%.
