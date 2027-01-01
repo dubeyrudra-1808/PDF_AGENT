@@ -1,10 +1,11 @@
-"""PDF bytes to page-tagged text chunks."""
+"""Read a PDF into page-tagged chunks, and show where on the page a chunk is."""
 
 from dataclasses import dataclass
 from threading import Lock
 
 import pypdfium2 as pdfium
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from PIL import Image, ImageChops, ImageDraw
 
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
@@ -44,6 +45,34 @@ def chunk_pages(pages: list[str], size: int = CHUNK_SIZE, overlap: int = CHUNK_O
     if not chunks:
         raise PdfError("No text found in this PDF. It is probably a scan, and OCR is not supported.")
     return chunks
+
+
+def render_page(data: bytes, number: int, passages: list[str]) -> Image.Image:
+    """Draw a page with the passages highlighted."""
+    with _pdfium_lock, pdfium.PdfDocument(data) as pdf:
+        page = pdf[number - 1]
+        bitmap = page.render(scale=2)
+        to_pixels = bitmap.get_posconv(page).to_bitmap
+        image = bitmap.to_pil().convert("RGB")
+        marks = Image.new("RGB", image.size, "white")
+        draw = ImageDraw.Draw(marks)
+
+        # Passages were cleaned and trimmed, so compare without whitespace and line-break marks.
+        textpage = page.get_textpage()
+        text = textpage.get_text_range()
+        kept = [i for i, char in enumerate(text) if not char.isspace() and char not in "\ufffe\x00"]
+        compact = "".join(text[i] for i in kept)
+        for passage in passages:
+            wanted = "".join(passage.split())
+            start = compact.find(wanted)
+            if start == -1:
+                continue
+            first, last = kept[start], kept[start + len(wanted) - 1]
+            for n in range(textpage.count_rects(first, last - first + 1)):
+                left, bottom, right, top = textpage.get_rect(n)
+                (x0, y0), (x1, y1) = to_pixels(left, top), to_pixels(right, bottom)
+                draw.rectangle((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)), fill="#ffe97a")
+        return ImageChops.multiply(image, marks)
 
 
 def _clean(text: str) -> str:

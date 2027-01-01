@@ -167,7 +167,7 @@ def answer(llm, index: HybridIndex, q: dict) -> dict:
             text += token
         return {"answer": text, "first_s": first, "total_s": time.perf_counter() - start}
 
-    excerpts = index.search(q["question"])
+    excerpts = index.select(q["question"])
     return score({**q, **patiently(attempt)}, index, excerpts)
 
 

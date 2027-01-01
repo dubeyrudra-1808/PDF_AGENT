@@ -33,7 +33,7 @@ def main() -> None:
                 continue
             answer = ""
             for token in stream_answer(
-                llm, question, index.search(standalone_question(llm, question, history)), history
+                llm, question, index.select(standalone_question(llm, question, history)), history
             ):
                 print(token, end="", flush=True)
                 answer += token

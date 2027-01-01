@@ -14,6 +14,16 @@ RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 CANDIDATES = 30  # how deep each ranking is read before fusion
 RERANKED = 10  # 20 finds one more answer in 48, for twice the CPU time
 RRF_K = 60  # the constant from Cormack et al. 2009; not tuned here
+OVERVIEW_PARTS = 6
+# A question made only of these words asks about the document as a whole, and no single passage answers that.
+OVERVIEW_WORDS = set(
+    """a about all an and are brief briefly bullet bullets can contain contains content contents could cover covers
+    describe discuss do document does dr explain file findings for from gist give goal have i idea ideas important in is
+    it key know learn main major me message most of on or outline overview paper pdf please point points purpose quick
+    quickly report s say says sentence sentences short should simple subject sum summarise summarize summary takeaway
+    takeaways talk tell terms text that the theme themes there these thing things this tl to topic topics up us was what
+    who whole with words you""".split()  # noqa: SIM905
+)
 
 Mode = Literal["dense", "bm25", "hybrid", "reranked"]
 
@@ -57,6 +67,16 @@ class HybridIndex:
         self.vectors.add(vectors)
         self.bm25 = BM25(texts)
 
+    def select(self, question: str) -> list[Chunk]:
+        """Return what the model should read to answer the question."""
+        return self.overview() if asks_for_overview(question) else self.search(question)
+
+    def overview(self) -> list[Chunk]:
+        """The passages that introduce or conclude the document, and samples spread evenly over it."""
+        found = self.search("abstract, executive summary, introduction, purpose, scope, conclusions", k=OVERVIEW_PARTS)
+        samples = self.chunks[:: -(-len(self.chunks) // OVERVIEW_PARTS)]
+        return sorted(dict.fromkeys(found + samples), key=lambda chunk: chunk.page)
+
     def search(self, query: str, k: int = 5, mode: Mode = "reranked") -> list[Chunk]:
         """The modes other than the default exist for the evals. Reranking returns at most RERANKED chunks."""
         rankings = []
@@ -89,6 +109,10 @@ def fuse(rankings: list[list[int]]) -> list[int]:
 def tokenize(text: str) -> list[str]:
     """Lowercase words. Identifiers such as "7123.1" and "800-207" stay whole."""
     return re.findall(r"[a-z0-9]+(?:[.\-][a-z0-9]+)*", text.lower())
+
+
+def asks_for_overview(question: str) -> bool:
+    return all(word in OVERVIEW_WORDS or word.isdigit() for word in tokenize(question))
 
 
 def load_models():

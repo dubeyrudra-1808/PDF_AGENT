@@ -1,7 +1,8 @@
 import numpy as np
+import pytest
 
 from pdf_agent.document import Chunk
-from pdf_agent.index import BM25, HybridIndex, fuse, tokenize
+from pdf_agent.index import BM25, HybridIndex, asks_for_overview, fuse, tokenize
 
 
 def test_identifiers_stay_whole():
@@ -45,3 +46,45 @@ def test_reranker_has_the_last_word(models):
     index = HybridIndex([Chunk(1, "budget plan"), Chunk(2, "risk plan")], models[0], Reversed())
     assert index.search("risk plan", mode="hybrid")[0].page == 2
     assert index.search("risk plan")[0].page == 1
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Summarize this",
+        "tl;dr",
+        "What is this document about?",
+        "What's in this file?",
+        "Give me the gist",
+        "summarise the pdf in 5 bullet points",
+        "Can you explain this report in simple terms?",
+        "What are the main takeaways?",
+    ],
+)
+def test_questions_about_the_whole_document(question):
+    assert asks_for_overview(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Summarize the section on risk tolerance",
+        "What are the key points of the GOVERN function?",
+        "What is zero trust about?",
+        "What is the purpose of the policy engine?",
+    ],
+)
+def test_questions_about_a_part_go_to_search(question):
+    assert not asks_for_overview(question)
+
+
+def test_overview_covers_the_whole_document_in_order(models):
+    index = HybridIndex([Chunk(n, f"topic{n}") for n in range(1, 101)], *models)
+    pages = [chunk.page for chunk in index.select("Summarize this")]
+    assert pages == sorted(set(pages))
+    assert pages[0] == 1
+    assert pages[-1] > 80
+
+
+def test_overview_of_a_single_chunk(models):
+    assert HybridIndex([Chunk(1, "all of it")], *models).select("Summarize this") == [Chunk(1, "all of it")]

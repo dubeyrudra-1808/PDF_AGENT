@@ -1,27 +1,31 @@
 """Streamlit UI."""
 
-import hashlib
+import logging
 import os
+import time
 from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
-from groq import APIError, RateLimitError
+from groq import APIError, AuthenticationError, RateLimitError
 from langchain_core.messages import AIMessage, HumanMessage
 
 from pdf_agent.chat import check_citations, make_llm, standalone_question, stream_answer
-from pdf_agent.document import PdfError, chunk_pages, extract_pages
-from pdf_agent.index import HybridIndex, load_models
+from pdf_agent.document import PdfError, chunk_pages, extract_pages, render_page
+from pdf_agent.index import HybridIndex, asks_for_overview, load_models
 
 SAMPLE = Path(__file__).parent / "samples/nist-ai-rmf.pdf"
-SAMPLE_QUESTIONS = [
-    "What makes an AI system trustworthy?",
-    "Does NIST tell organizations how much risk is acceptable?",
-    "What is the difference between security and resilience?",
-]
+SAMPLE_NAME = "NIST AI Risk Management Framework"
+STARTERS = ["What is this document about?", "What are the key points?"]
+SAMPLE_STARTERS = [*STARTERS, "Does NIST tell organizations how much risk is acceptable?"]
+ISSUES = "https://github.com/dubeyrudra-1808/PDF_AGENT/issues"
+
+logging.basicConfig(format="%(asctime)s %(name)s %(message)s")
+log = logging.getLogger("pdf_agent")
+log.setLevel(logging.INFO)
 
 
-def api_key() -> str | None:
+def shared_key() -> str | None:
     if key := os.getenv("GROQ_API_KEY"):
         return key
     try:
@@ -35,9 +39,10 @@ def models():
     return load_models()
 
 
-@st.cache_resource(show_spinner=False)
+# Scoped to the session, because the key may belong to the visitor.
+@st.cache_resource(show_spinner=False, scope="session")
 def groq_client(key: str):
-    return make_llm(key)  # one client for all questions, so that only the first pays for the connection
+    return make_llm(key)
 
 
 # Cached by content, so two files with the same name can never share an index. Nothing is written to disk.
@@ -46,77 +51,119 @@ def build_index(data: bytes) -> HybridIndex:
     return HybridIndex(chunk_pages(extract_pages(data)), *models())
 
 
-def show_sources(answer: str, excerpts) -> None:
+def open_document(name: str, data: bytes, starters: list[str]) -> None:
+    try:
+        build_index(data)
+    except PdfError as e:
+        log.info("rejected a PDF: %s", e)
+        st.error(str(e))
+        return
+    st.session_state.update(name=name, data=data, starters=starters, turns=[])  # turns: (question, answer, excerpts)
+    st.rerun()
+
+
+def landing_page() -> None:
+    upload = st.file_uploader("Choose a PDF", type="pdf")
+    st.caption(
+        "Your file stays in memory and is never saved. Groq gets the chat and the matching passages to write answers."
+    )
+    sample = st.button(f"No PDF at hand? Try the {SAMPLE_NAME}")
+    if upload:
+        open_document(upload.name, upload.getvalue(), STARTERS)
+    elif sample:
+        open_document(SAMPLE_NAME, SAMPLE.read_bytes(), SAMPLE_STARTERS)
+
+
+@st.dialog("Source", width="large")
+def show_page(page: int, passages: list[str]) -> None:
+    caption = f"Page {page} of {st.session_state.name}. The model read the highlighted text."
+    st.image(render_page(st.session_state.data, page, passages), caption=caption, alt=caption)
+
+
+def show_answer(turn: int, question: str, answer: str, excerpts) -> None:
+    st.markdown(answer)
+    if asks_for_overview(question):
+        st.caption(f"Based on {len(excerpts)} passages from across the document, not on every page.")
     cited, invented = check_citations(answer, excerpts)
     if invented:
-        st.warning(
-            f"The answer cites pages that it was not shown: {', '.join(map(str, invented))}. Do not rely on them."
-        )
-    pages = ", ".join(map(str, cited)) or "none"
-    with st.expander(f"Sources: {len(excerpts)} excerpts. Cited pages: {pages}"):
-        for chunk in excerpts:
-            st.markdown(f"**Page {chunk.page}**{' (cited)' if chunk.page in cited else ''}")
-            st.text(chunk.text)
+        pages = ", ".join(map(str, invented))
+        st.warning(f"The answer cites pages that it was not shown: {pages}. Do not rely on them.")
+    with st.container(horizontal=True):
+        for page in cited:
+            if st.button(f"Show page {page}", key=f"page-{turn}-{page}"):
+                show_page(page, [c.text for c in excerpts if c.page == page])
 
 
-st.set_page_config(page_title="PDF Agent", page_icon="📄")
-load_dotenv()
-st.title("PDF Agent")
-st.caption("Ask a PDF anything. Every answer cites its pages, and says so when the document has no answer.")
+def transcript() -> str:
+    turns = [f"## {question}\n\n{answer}\n" for question, answer, _ in st.session_state.turns]
+    return "\n".join([f"# {st.session_state.name}\n", *turns])
 
-key = api_key()
-if not key:
-    st.error("No Groq API key. Set `GROQ_API_KEY`, or `API_KEY` under `[GROQ]` in the Streamlit secrets.")
-    st.stop()
 
-with st.sidebar:
-    upload = st.file_uploader("Your PDF", type="pdf")
-    st.caption("Your file stays in memory. The excerpts that match a question are sent to Groq to write the answer.")
-    use_sample = st.toggle("Use the sample: NIST AI Risk Management Framework", disabled=upload is not None)
-    clear = st.button("Clear conversation")
-
-if upload:
-    data = upload.getvalue()
-elif use_sample:
-    data = SAMPLE.read_bytes()
-else:
-    st.info("Upload a PDF, or turn on the sample document in the sidebar.")
-    st.stop()
-
-try:
-    index = build_index(data)
-except PdfError as e:
-    st.error(str(e))
-    st.stop()
-
-document = hashlib.sha256(data).hexdigest()
-if clear or st.session_state.get("document") != document:
-    st.session_state.document = document
-    st.session_state.turns = []  # (question, answer, excerpts)
-
-for question, answer, excerpts in st.session_state.turns:
+def reply(question: str, key: str) -> None:
     st.chat_message("user").markdown(question)
-    with st.chat_message("assistant"):
-        st.markdown(answer)
-        show_sources(answer, excerpts)
-
-question = st.chat_input("Ask about this document")
-if use_sample and not upload and not st.session_state.turns:
-    question = st.pills("Try one of these", SAMPLE_QUESTIONS) or question
-
-if question:
-    st.chat_message("user").markdown(question)
-    history = [m for q, a, _ in st.session_state.turns for m in (HumanMessage(q), AIMessage(a))]
-    llm = groq_client(key)
+    turns = st.session_state.turns
+    history = [m for q, a, _ in turns for m in (HumanMessage(q), AIMessage(a))]
     with st.chat_message("assistant"):
         try:
-            excerpts = index.search(standalone_question(llm, question, history))
+            llm = groq_client(key)
+            start = time.perf_counter()
+            excerpts = build_index(st.session_state.data).select(standalone_question(llm, question, history))
+            found = time.perf_counter()
             answer = st.write_stream(stream_answer(llm, question, excerpts, history))
+        except AuthenticationError:
+            st.error("Groq did not accept this API key. Check it in the sidebar.")
         except RateLimitError:
-            st.error("The free Groq quota is used up for now. Try again in a minute.")
-            st.stop()
+            st.error("The Groq quota is used up for now. Wait a minute, or add your own free key in the sidebar.")
         except APIError as e:
+            log.warning("groq failed: %s", e.message)
             st.error(f"Groq could not answer: {e.message}")
-            st.stop()
-    st.session_state.turns.append((question, answer, excerpts))
-    st.rerun()
+        else:
+            # Times only. Questions, answers and documents are private.
+            log.info("answered: search %.2fs, model %.2fs", found - start, time.perf_counter() - found)
+            turns.append((question, answer, excerpts))
+            st.rerun()
+
+
+def main() -> None:
+    st.set_page_config(page_title="PDF Agent", page_icon="📄", menu_items={"Report a bug": ISSUES})
+    load_dotenv()
+    st.title("PDF Agent")
+    st.caption("Ask a PDF anything. Every answer links to the passage it came from.")
+
+    with st.sidebar:
+        own_key = st.text_input("Your Groq API key (optional)", type="password", help="Used for this session only.")
+        st.caption("Visitors share a small quota. A [free key](https://console.groq.com/keys) gives you your own.")
+    key = own_key.strip() or shared_key()
+
+    if "data" not in st.session_state:
+        landing_page()
+        return
+
+    with st.sidebar:
+        st.divider()
+        st.text(st.session_state.name)
+        if st.button("Open another PDF"):
+            del st.session_state.data
+            st.rerun()
+        if st.session_state.turns:
+            if st.button("Clear conversation"):
+                st.session_state.turns = []
+                st.rerun()
+            st.download_button("Download conversation", transcript(), "conversation.md", "text/markdown")
+
+    for n, (question, answer, excerpts) in enumerate(st.session_state.turns):
+        st.chat_message("user").markdown(question)
+        with st.chat_message("assistant"):
+            show_answer(n, question, answer, excerpts)
+
+    question = st.chat_input("Ask about this document", disabled=not key)
+    if not key:
+        st.info("Add a Groq API key in the sidebar to start asking.")
+        return
+    if not st.session_state.turns:
+        question = st.pills("Start with one of these", st.session_state.starters) or question
+    if question:
+        reply(question, key)
+
+
+main()

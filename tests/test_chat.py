@@ -71,7 +71,8 @@ def test_invented_citations_are_separated_from_real_ones():
         ("[ p. 12 ]", [12]),
         ("[pp. 12, 14]", [12, 14]),
         ("[§ 3.3, p. 12]", [12]),
-        ("as shown in [12]", []),
+        ("[12]", [12]),
+        ("a reference like [99]", []),
         ("see [SP800-37] and [§ 3.3]", []),
     ],
 )

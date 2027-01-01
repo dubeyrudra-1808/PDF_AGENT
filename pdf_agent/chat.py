@@ -11,8 +11,7 @@ from pdf_agent.document import Chunk
 # Tried in order. Groq counts rate limits per model, so the second one also covers a 429 on the first.
 MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 HISTORY_MESSAGES = 6
-# The prompt asks for [p. 12]. The models also write 【p. 12】 and [page 12]. A bare [12] does not count, because it
-# may be a reference that the document itself uses.
+# The prompt asks for [p. 12]. The models also write 【p. 12】, [page 12] and [12].
 BRACKETS = str.maketrans("【】", "[]")
 CITATION = re.compile(r"\[[^\]]*?\bp(?:p|ages?)?\b\.?([\s\d,–-]+)\]")  # noqa: RUF001
 NOT_FOUND = "I could not find this in the document."
@@ -76,6 +75,8 @@ def clean(tokens: Iterable[str]) -> Iterator[str]:
 
 def check_citations(answer: str, excerpts: list[Chunk]) -> tuple[list[int], list[int]]:
     """Return the cited pages that the model was shown, and the ones that it made up."""
-    cited = sorted({int(n) for pages in CITATION.findall(answer) for n in re.findall(r"\d+", pages)})
     shown = {c.page for c in excerpts}
-    return [p for p in cited if p in shown], [p for p in cited if p not in shown]
+    cited = {int(n) for pages in CITATION.findall(answer) for n in re.findall(r"\d+", pages)}
+    # A bare [12] may also be a reference that the document itself uses, so it never counts as made up.
+    bare = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
+    return sorted((cited | bare) & shown), sorted(cited - shown)

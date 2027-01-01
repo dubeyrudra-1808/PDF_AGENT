@@ -2,9 +2,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import make_pdf
+from PIL import ImageChops
 
 from pdf_agent import document
-from pdf_agent.document import PdfError, chunk_pages, extract_pages
+from pdf_agent.document import PdfError, chunk_pages, extract_pages, render_page
 
 
 def test_chunks_keep_their_page_number():
@@ -49,3 +50,20 @@ def test_parallel_sessions_can_extract_at_the_same_time():
     with ThreadPoolExecutor(8) as pool:
         for n, pages in enumerate(pool.map(extract_pages, pdfs)):
             assert pages == [f"doc {n} page {p}" for p in range(20)]
+
+
+def yellow_box(image):
+    red, _, blue = image.split()
+    return ImageChops.subtract(red, blue).getbbox()
+
+
+def test_passage_is_highlighted_where_it_stands():
+    data = make_pdf("other page", "before the passage after")
+    left, top, right, bottom = yellow_box(render_page(data, 2, ["the  passage"]))  # spacing may differ
+    everything = yellow_box(render_page(data, 2, ["before the passage after"]))
+    assert everything[0] < left < right < everything[2]
+    assert top < (792 - 700) * 2 <= bottom  # the text stands at y=700 of 792, drawn at double size
+
+
+def test_unknown_passage_leaves_the_page_unmarked():
+    assert yellow_box(render_page(make_pdf("some text"), 1, ["not there"])) is None
