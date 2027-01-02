@@ -43,9 +43,7 @@ Ten questions such as "Who leads it?", each after one earlier question and answe
 | Search query | hit@1 | hit@3 | hit@5 |
 |---|---|---|---|
 | As typed | 3/10 | 3/10 | 5/10 |
-| **Rewritten by the model** | **6/10** | **7/10** | **7/10** |
-
-Measured before the rewrite was limited to replacing references, as described below.
+| **Rewritten by the model (the app)** | **7/10** | **8/10** | **8/10** |
 
 ### Answers
 
